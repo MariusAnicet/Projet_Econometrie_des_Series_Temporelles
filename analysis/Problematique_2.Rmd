@@ -1,6 +1,6 @@
 ---
 title: "Effets de la migration sur la croissance économique au Gabon (2000-2022)"
-author: "YABOYA-TCHINDA-DOMEVENOU"
+author: "Marius YABOYA"
 date: "2025-05-10"
 output: html_document
 ---
