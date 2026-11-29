@@ -1,0 +1,11 @@
+.RData
+.Rhistory
+.Rproj.user/
+~$*
+~WRL*.tmp
+*.tmp
+.DS_Store
+.pdf
+.docx
+
+data/

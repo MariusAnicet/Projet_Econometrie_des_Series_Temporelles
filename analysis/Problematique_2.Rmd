@@ -1,0 +1,611 @@
+---
+title: "Effets de la migration sur la croissance économique au Gabon (2000-2022)"
+author: "YABOYA-TCHINDA-DOMEVENOU"
+date: "2025-05-10"
+output: html_document
+---
+########################################################################################################################
+### PROBLEMATIQUE 2 : EFFETS DE LA MIGRATION SUR LA CROISSANCE ECONOMIQUE AU GABON   ######
+##                              SUR LA PERIODE 2000 - 2022                                ######
+########################################################################################################################
+
+```{r}
+library(WDI)
+library(openxlsx)
+library(readxl)
+library(tseries)
+library(strucchange)
+library(urca)
+library(ARDL)
+library(FinTS)
+library(nortest)
+library(tseries)
+library(dLagM)
+```
+
+################################## IMPORTATION DES DONNEES #######################################
+
+```{r}
+### Téléchargement des données sur le PIB par habitant en dollars courant ##############################################
+#data.Pib.hab=WDI(indicator="NY.GDP.PCAP.CD", country = "GAB", start = 2000, end=2022)
+#Pib.hab= data.Pib.hab[,5]
+#Pib.hab=ts(rev(Pib.hab), start=2000, frequency=1)
+
+### Téléchargement des données sur le taux de Chômage  ############################################################
+#data.Tx.chom=WDI(indicator="SL.UEM.TOTL.ZS", country = "GAB", start = 2000, end=2022)
+#Tx.Chom= data.Tx.chom[,5]
+#Tx.Chom=ts(rev(Tx.Chom), start=2000, frequency=1)
+
+### Téléchargement des données sur la population active  ############################################################
+#data.Pop.active=WDI(indicator="SL.TLF.TOTL.IN", country = "GAB", start = 2000, end=2022)
+#Pop.Active= data.Pop.active[,5]
+#Pop.Active=ts(rev(Pop.Active), start=2000, frequency=1)
+
+### Téléchargement des données sur le taux de Croissance Démographique  ################################################
+#data.Tx.CD=WDI(indicator="SP.POP.GROW", country = "GAB", start = 2000, end=2022)
+#Tx.CD= data.Tx.CD[,5]
+#Tx.CD=ts(rev(Tx.CD), start=2000, frequency=1)
+
+### Téléchargement des données sur la population totale  ############################################################
+#data.pop.total=WDI(indicator="SP.POP.TOTL", country = "GAB", start = 2000, end=2022)
+#pop.total= data.pop.total[,5]
+#pop.total=ts(rev(pop.total), start=2000, frequency=1)
+
+### Téléchargement des données sur la Migration nette  ############################################################
+#data.Migran=WDI(indicator="SM.POP.NETM", country = "GAB", start = 2000, end=2022)
+#Migran= data.Migran[,5]
+#Migran=ts(rev(Migran), start=2000, frequency=1)
+
+### Calcul du Taux de Migration Nette (Tx.Migran)  #########################################
+#Tx.Migran=(Migran/pop.total)*1000 #Le taux de Migration est définie pour 1000 habitants
+#Tx.Migran= ts(Tx.Migran, start = 2000, frequency = 1)
+
+#Annee= data.Tx.chom[,4]
+#Annee= ts(rev(Annee), start=2000, frequency=1)
+#data.Pib=WDI(indicator= "")
+```
+
+######################################### CREATION DE LA BASE DE DONNES #################################
+```{r}
+#Donnees=cbind(Annee, Pib.hab, Tx.Chom, Tx.Migran, Tx.CD, Pop.Active)
+#write.xlsx(Donnees, "../data/Donnees.Gabon.xlsx", rowNames=TRUE)
+```
+
+```{r}
+donnees= read_excel("../data/Donnees.Gabon.xlsx")
+attach(donnees)
+#View(donnees)
+```
+
+
+############################################### DEFINITION DES CHRONIQUES ################################
+```{r}
+log_Pib.hab= log(donnees[,2])
+log_Pib.hab= ts(log_Pib.hab, start=2000, frequency = 1)
+
+Tx.Chom= donnees[,3]
+Tx.Chom =ts(Tx.Chom, start=2000, frequency = 1)
+
+Tx.Migran= donnees[,4]
+Tx.Migran =ts(Tx.Migran, start=2000, frequency = 1)
+
+Tx.CD= donnees[,5]
+Tx.CD =ts(Tx.CD, start=2000, frequency = 1)
+
+
+#Pop.Active= donnees[,6]
+#Pop.Active =ts(Pop.Active, start=2000, frequency = 1)
+```
+
+```{r}
+#ts.plot(log_Pib.hab, xlab="Années", ylab=" US courant", main="Log (PIB par habitant)", col="black", lty=2)
+```
+
+
+####################################### Visualisation des chroniques##################################
+```{r}
+divise.ecran= matrix(1:4, ncol=2)
+layout(divise.ecran)
+ts.plot(log_Pib.hab, xlab="Années", ylab=" US courant", main="log (PIB par habitant)", col="black", lty=2)
+
+ts.plot(Tx.Chom, xlab="Années", ylab="% Annuel ", main="Taux de Chômage", col="black", lty=2)
+ts.plot(Tx.CD, xlab="Années", ylab="% Annuel", main="Tx de Crois Démo", col="red", lty=2)
+ts.plot(Tx.Migran, xlab="Années", ylab="% Annuel", main="Tx de Migration Nette", col="red", lty=2)
+#ts.plot(Pop.Active, xlab="Années", ylab="Pop active Nette", main="Pop Active nette", col="red", lty=2)
+
+```
+####################### Détection d'éventuels dérèglements structurels#####################
+```{r}
+n= length(log_Pib.hab)
+t= time(1:n)
+###########SOMMES CUMMULEES ################33333
+cumsum.Pib= efp(log_Pib.hab~t, type= "OLS-CUSUM")
+cumsum.Tx.CD= efp(Tx.CD~t, type= "OLS-CUSUM")
+cumsum.Tx.Chom= efp(Tx.Chom~t, type= "OLS-CUSUM")
+#cumsum.Pop.active= efp(Pop.Active~t, type= "OLS-CUSUM")
+cumsum.Tx.Migran= efp(Tx.Migran~t, type= "OLS-CUSUM")
+```
+
+```{r}
+######  GRAPHIQUE DES SOMMES CUMMULEES ################
+divise.ecran= matrix(1:4, ncol=2)
+layout(divise.ecran)
+plot(cumsum.Pib, xlab= "annees", main= "Cumsum test du log (Pib.hab)", col= "blue")
+
+plot(cumsum.Tx.Chom, xlab= "annees", main= "Cumsum test Tx Chomage", col= "blue")
+
+plot(cumsum.Tx.CD, xlab= "annees", main= "Cumsum test Tx Croiss Demo", col= "blue")
+
+#plot(cumsum.Pop.active, xlab= "annees", main= "Cumsum test Pop ACtive", col= "blue")
+
+plot(cumsum.Tx.Migran, xlab= "annees", main= "Cumsum test Tx Migration Nette", col= "blue")
+
+
+```
+```{r}
+#######  TEST CUSUM  #########
+test.log_Pib_Hab= sctest((cumsum.Pib))
+test.Tx_Chom= sctest((cumsum.Tx.Chom))
+test.Tx_CD= sctest((cumsum.Tx.CD))
+test.Tx_Migran= sctest((cumsum.Tx.Migran))
+#test.Pop_Active= sctest((cumsum.Pop.active))
+
+
+res.cumsum= data.frame(log_Pib_Hab= test.log_Pib_Hab$p.value, Tx_Chom=test.Tx_Chom$p.value, Tx_CD= test.Tx_CD$p.value, Tx_Migran=test.Tx_Migran$p.value)
+rownames(res.cumsum)= "p.value"
+print(res.cumsum)
+```
+D'après les test CUSUM réalisés, il y'a lieu de penser qu'au seuil de 5% qu'aucune des chroniques précédentes n'a connu un dérèglement structurel aucours de la période. (p_value>0.05).
+
+################# Analyse du mouvement de fond par des moyennes mobiles #######################
+
+```{r}
+M5.Pib      <- stats::filter(log_Pib.hab,      filter = rep(1/5, 5))
+M5.Tx.Chom  <- stats::filter(Tx.Chom,      filter = rep(1/5, 5))
+M5.Tx.CD    <- stats::filter(Tx.CD,        filter = rep(1/5, 5))
+M5.Tx.Migran <- stats::filter(Tx.Migran,   filter = rep(1/5, 5))
+#M5.Pop.Active <- stats::filter(Pop.Active, filter = rep(1/5, 5))
+```
+
+```{r}
+# Ajustement de la taille et des marges pour maximiser l'espace disponible
+par(mfrow = c(2, 2),oma = c(0, 0, 2, 0), bg = "white")       
+## ——— 1. PIB par habitant ———
+par(mar = c(4, 4, 3, 1))  # Marges optimisées (bas, gauche, haut, droite)
+ts.plot(log_Pib.hab, xlab ="Années",ylab ="US$ courants",main ="log(PIB par habitant)",col ="darkblue",lty =2,lwd =1)  
+lines(M5.Pib, col = "red", lwd =1, lty =2)
+legend("topleft", legend = c("log_Pib", "MM"), col = c("darkblue", "red"),lty =2,bty = "n")        
+
+## ——— 2. Taux de chômage ———
+par(mar = c(4, 4, 3, 1))
+ts.plot(Tx.Chom, xlab = "Années", ylab = "% Annuel",main = "Taux de chômage", col = "darkblue",lty =2,lwd =1)
+lines(M5.Tx.Chom, col = "red", lwd = 1, lty =2)
+legend("topleft", legend = c("Tx.Ch", "MM"), col = c("darkblue", "red"),lty = c(2,2),lwd =1,bty = "n")
+
+## ——— 3. Taux de croissance démographique ———
+par(mar = c(4, 4, 3, 1))
+ts.plot(Tx.CD, xlab ="Années",ylab ="% Annuel",main ="Tx de croissance démogr.",col ="darkgreen",lty =2,lwd =1)
+lines(M5.Tx.CD, col = "purple", lwd =1, lty =2)
+legend("topleft", legend = c("Tx.CD", "MM"), col = c("darkgreen", "purple"),lty = c(2,2),lwd =1,bty = "n")
+
+## ——— 4. Taux de migration nette ———
+par(mar = c(4, 4, 3, 1))
+ts.plot(Tx.Migran, xlab = "Années", ylab ="% Annuel",main ="Tx de migration nette",col ="brown",lty =2,lwd =1)
+lines(M5.Tx.Migran, col = "orange", lwd =1, lty =2)
+legend("topleft", legend = c("Tx.Migra", "MM"), col = c("brown","orange"),lty = c(2,2),lwd =1, bty = "n")
+
+
+## ——— 5. Population active nette ———
+#par(mar = c(4, 4, 3, 1))
+#ts.plot(Pop.Active, xlab = "Années", ylab = "Pop. active nette",main = "Population active nette", col = "darkblue", lty = 2,lwd = 1)
+#lines(M5.Pop.Active, col = "darkred", lwd = 1, lty = 2)
+#legend("topleft", legend = c("Pop.Active", "MM"), col = c("darkblue", "darkred"),lty = c(2,2),lwd = 1,bty = "n")
+
+
+## ——— Titre global ———
+mtext("Analyse des indicateurs économiques et démographiques",side =3,line= 0,outer =TRUE,cex = 1.5, font = 2)
+#save.image()
+#dev.off()
+```
+#################### Recherche de l'ordre d'intégration de la série Pib.hab ########################
+```{r}
+# Test de Dickey - Fuller 
+#summary(ur.df(log_Pib.hab, type="trend", selectlags = "AIC"))
+#summary(ur.df(log_Pib.hab, type="trend", lags = 0))
+#summary(ur.df(log_Pib.hab, type="drift", lags = 0))
+summary(ur.df(log_Pib.hab, type="none", lags = 0)) #Après avoir testé les modèles précédents,la bonne 
+                                              # spécification est sans constante et sans tendance
+
+
+```
+D'après le test de DF La chronique Pib.hab n'est pas stationnaire. De plus, la tendance stochastique est sans drift ni trend.
+```{r}
+#Test de Philipps - Perron
+summary(ur.pp(log_Pib.hab, type="Z-tau",model="constant", lags ="short"))#On choisit le model constant pour comparer la même spécification qu'avec ADF
+```
+PP dit que c'est pas stationnaire
+```{r}
+#Test KPSS
+summary(ur.kpss(log_Pib.hab, type = "mu", lags = "short"))#On choisit le model constant pour comparer la même spécification qu'avec DF
+kpss.test(log_Pib.hab, null = "Level", lshort=TRUE)
+```
+KPSS dit que la série Log_Pib.hab est stationnaire mais avec très très peu d'évidence. Ce qui contredit les tests de DF et de PP. On va cependant différencier la chronique
+
+# Tests de stationnarité sur la série différenciée
+```{r}
+# Test de Dickey - Fuller 
+#summary(ur.df(diff(log_Pib.hab), type="trend", selectlags = "AIC"))
+summary(ur.df(diff(log_Pib.hab), type="trend", lags=0))
+```
+D'après DF, la série différenciée est stationnaire
+
+```{r}
+#Test de Philipps - Perron
+summary(ur.pp(diff(log_Pib.hab), type="Z-tau",model="trend", lags ="short"))#On choisit le modèle trend pour comparer la même spécification qu'avec ADF
+```
+D'après PP, la série différenciée est stationnaire
+
+```{r}
+#Test KPSS
+summary(ur.kpss(diff(log_Pib.hab), type = "tau", lags = "short"))#On choisit le model Trend pour comparer la même spécification qu'avec DF
+kpss.test(diff(log_Pib.hab), null = "Trend", lshort=TRUE)
+```
+Ainsi les trois tests sont unanimes sur le fait que la série différenciée est stationnaire
+
+####### D'où la série Pib.hab est I(1)   ###############
+
+######## Recherche de l'ordre d'intégration de la série Tx.chom ########################
+
+```{r}
+# Test de Dickey - Fuller 
+#summary(ur.df(Tx.Chom, type="trend", selectlags = "AIC"))
+#summary(ur.df(Tx.Chom, type="trend", lags=0 ))
+#summary(ur.df(Tx.Chom, type="drift", lags=0 ))
+summary(ur.df(Tx.Chom, type="none",lags=0 ))
+```
+D'après le test de Dickey-Fuller, la série Tx.Chom n'est pas stationnaire et il n'y a pas de tendance linéaire
+```{r}
+summary(ur.pp(Tx.Chom, type="Z-tau",model="constant", lags ="short"))#On choisit le model constant pour comparer la même spécification qu'avec DF
+```
+D'après PP, la série Tx.Chom n'est pas stationnaire
+```{r}
+summary(ur.kpss(Tx.Chom, type = "mu", lags = "short"))
+```
+Les trois tests étant unanimes,La série Tx.chom n'est pas stationnaire. Il faut la différencier
+Etude de la stationnarité de la série différenciée
+```{r}
+# Test de Dickey - Fuller sur la chronique différenciée
+#summary(ur.df(diff(Tx.Chom), type="trend", selectlags = "AIC"))
+#summary(ur.df(diff(Tx.Chom), type="trend", lags=0 ))
+#summary(ur.df(diff(Tx.Chom), type="drift", lags=0))
+summary(ur.df(diff(Tx.Chom), type="none", lags = 0))
+```
+DF dit que la série différenciée est stationnaire
+```{r}
+summary(ur.pp(diff(Tx.Chom), type="Z-tau",model="constant", lags ="short"))
+```
+PP dit que la série différenciée  n'est pas stationnaire. Contrairement à l'ADF. Nous allons utiliser la torche KPSS pour conclure.Sachant qu'il n'ya pas de tendance linéaire
+```{r}
+summary(ur.kpss(diff(Tx.Chom), type = "mu", lags = "short"))
+```
+Ainsi, KPSS et ADF disent que la série différenciée est stationnaire
+Ainsi la série Tx.Chom est I(1)
+
+
+######## Recherche de l'ordre d'intégration de la série Tx.CD ########################
+```{r}
+# Test de Dickey - Fuller 
+#summary(ur.df(Tx.CD, type="trend", selectlags = "AIC"))
+#summary(ur.df(Tx.CD, type="trend", lags=2))
+summary(ur.df(Tx.CD, type="drift", lags=1))
+```
+D'après le test de Dickey-Fuller, la série Tx.CD est stationnaire
+
+```{r}
+#Test de Philipps - Perron
+summary(ur.pp(Tx.CD, type="Z-tau",model="constant",lags="short"))
+```
+D'après le test PP, la série Tx.CD n'est pas stationnaire
+```{r}
+summary(ur.kpss(Tx.CD, type = "mu", lags = "short"))
+kpss.test(Tx.CD, null = "Level", lshort=TRUE)
+```
+D'après le test KPSS, la série Tx.CD est stationnaire
+
+#################### Ainsi, la série Tx.CD est I(0) #####################
+
+
+######## Recherche de l'ordre d'intégration de la série Tx.Migration ########################
+
+```{r}
+# Test de Dickey - Fuller 
+#summary(ur.df(Tx.Migran, type="trend", selectlags = "AIC"))
+summary(ur.df(Tx.Migran, type="drift",selectlags = "AIC"))
+```
+Tx.Migran est stationnaire
+
+```{r}
+summary(ur.pp(Tx.Migran, type="Z-tau",model="constant",lags="short"))
+```
+Avec PP Tx.Migran n'est pas stationnaire
+```{r}
+summary(ur.kpss(Tx.Migran, type = "mu", lags = "short"))
+kpss.test(Tx.Migran, null = "Level", lshort=TRUE)
+```
+D'après le test de confirmation de KPSS la série est stationnaire
+Ainsi la série taux de Migration est stationnaire. Il n'y a pas lieu de la différencier.
+
+
+*RECAPTULATIF* : 
+log_Pib.hab  I(1)
+Tx.Chom I(1)
+Tx.CD I(0)
+Tx.Migran I(0)
+#####################################################################################
+# CONCLUSION :Tx.CD et Tx.Migran sont I(0),  log_Pib.hab,Tx.Chom sont I(1)  # 
+#####################################################################################
+
+################################## MODELE ARDL GENERAL ########################################
+#######################
+
+```{r}
+library(ARDL)
+donnees.ardl= cbind(log_Pib.hab,Tx.Chom, Tx.Migran,Tx.CD)
+donnees.ardl= as.data.frame(donnees.ardl)
+
+ordre.optimal= auto_ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data= donnees.ardl, selection = "AIC",max_order=3)  #Nous choisissons 3 retards afin de respecter le principe de parcimonie
+ordre.opti=data.frame(ordre.optimal$top_orders)
+ordre.opti
+```
+
+
+```{r}
+library(ggplot2)
+
+# 1. Construire la colonne 'model'
+ordre.opti$model <- with(ordre.opti,paste0("ARDL(",log_Pib.hab,",",Tx.Chom,",",Tx.Migran,",",Tx.CD, ")"))
+
+# 2. Garder les 9 premiers
+top9=head(ordre.opti,9)
+
+# 3. Tracé
+ggplot(top9, aes(x = reorder(model, AIC), y = AIC)) +
+  geom_linerange(aes(ymin = min(AIC), ymax = AIC)) +
+  geom_point() +
+  labs(title = "Akaike Information Criteria (top 9 modèles)",x = "", y = "AIC") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, vjust =0.5, hjust = 0.5), plot.title = element_text(hjust = 0.5))
+```
+
+
+
+```{r}
+# Ordre du modèle ayant le plus pétit AIC
+ardl_model=ordre.optimal$best_model
+ardl_model$order
+```
+```{r}
+# Estimation du modèle ayant le plus pétit AIC
+summary(ardl_model)
+```
+
+# Cependant, nous allons estimer les 9 modèles ayant le plus pétit AIC et choisir celui qui a le plus de coefficients significatifs
+
+
+```{r}
+#modele.1 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(2,3,3,2))
+#summary(modele.1) # Bon
+#modele.2 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(3,3,3,3))
+#summary(modele.2) # 
+
+#modele.3 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(2,3,3,3))
+#summary(modele.3) # 
+
+#modele.4 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(2,3,2,2))
+#summary(modele.4) # 
+
+#modele.5 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(2,2,2,2))
+#summary(modele.5) # 
+
+#modele.6 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(1,0,0,0))
+#summary(modele.6) # 
+
+#modele.7 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(1,0,0,1))
+#summary(modele.) # 
+
+#modele.8 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c1,0,1,1)
+#summary(modele.8) # 
+
+#modele.9 = ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data = donnees.ardl, order=c(1,1,1,1))
+#summary(modele.9) # 
+```
+
+```{r}
+#Détectons le meilleur modèle parmi les 9 ayant le plus petit AIC
+#Après avoir testé tous les 17 modèles nous avons retenu le troisième de la liste précédente
+modele1= ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data= donnees.ardl, order=as.vector(unlist(ordre.optimal$top_orders[1,1:4])))
+summary(modele1)
+```
+
+```{r}
+ordre.optimal$top_orders[1,1:4]
+modele.bon=ardl(log_Pib.hab~Tx.Chom+Tx.Migran+Tx.CD, data= donnees.ardl, order=c(2,3,3,2))
+# Notre modèle ARDL général est ARDL(2,3,3,2)
+```
+##############################################################################################################
+########## CONCLUSUION: ON RETIENT LE MODELE 3: ARDL(2,3,3,2) ############      ############################################################################
+###############################################################################################################
+
+```{r}
+library(stargazer)
+# Estimation du modele ARDL général
+stargazer(lm(modele.bon), type="text",  title = "Estimation du modèle ARDL optimal")
+```
+
+################################## VALIDATION DU MODELE ARDL OPTIMAL ###################################### 
+
+```{r}
+library(stargazer)
+#Tests de nullité de l'esperance des erreurs
+wil=wilcox.test(modele.bon$res,mu=0)           # Test des rangs signés de Wilcoxon
+
+stu=t.test(modele.bon$res,mu=0)             # Test de student
+nul_residus <- data.frame(Test= c("Wilcoxn", "Student"),Statistic  = c(wil$statistic, stu$statistic),DF = c(wil$parameter, stu$parameter),P_value= c(wil$p.value, stu$p.value))
+stargazer(nul_residus,summary = FALSE,rownames= FALSE,type= "text",title = "Tests de nullité de l'Espérance")
+```
+
+Les deux tests sont unanimes quant à la nullité de l'espérance des erreurs
+```{r}
+#Tests d'Homoscédasticité des erreurs
+ArchTest(modele.bon$res, lags=5,demean=FALSE)
+```
+Les erreurs sont homoscédastiques au seuil de 5% 
+```{r}
+#Tests d'INDEPENDANCE DES ERREURS
+# Calcul des deux tests
+bp <- Box.test(modele.bon$res, lag = 5, type = "Box-Pierce")
+lj <- Box.test(modele.bon$res, lag = 5, type = "Ljung-Box")
+
+tests_residus <- data.frame(Test= c("Box-Pierce", "Ljung-Box"),Statistic  = c(bp$statistic, lj$statistic),DF = c(bp$parameter, lj$parameter),P_value= c(bp$p.value, lj$p.value))
+
+# Affichage en table via stargazer pour afficher les données brutes, pas les stats résumé
+stargazer(tests_residus,summary = FALSE,rownames= FALSE,type= "text",title = "Tests d’indépendance des résidus (Box-Pierce & Ljung-Box)")
+
+```
+Ainsi nos résidus ne montrent pas d’autocorrélation systématique jusqu’au 5ème retard
+```{r}
+#Analyse graphique de la NORMALITE des erreurs 
+library(car) 
+res=modele.bon$res
+par(mfrow=c(1,2))
+qqPlot(res,main="QQ-plot des résidus ",id=FALSE)
+
+# Tracer la probabilité empirique vs théorique
+m =mean(res)
+s =sd(res)
+
+# Histogramme + densité empirique + densité normale
+hist(res, prob=TRUE, col="lightgray", border="white",main="Histogramme des résidus ",xlab="Résidus")
+lines(density(res), lwd=2)                    # densité empirique
+curve(dnorm(x, mean=m, sd=s), add=TRUE, col="red", lwd=2, lty=2)
+legend("topright",legend=c("densité empirique","N(μ,σ²)"),lty=c(1,2), col=c("black","red"), lwd=2)
+```
+
+
+```{r}
+#Tests de normalité des erreurs
+
+lillie <- lillie.test(res)
+jb     <- jarque.bera.test(res)
+shapi  <- shapiro.test(res)
+
+tests_normalite <- data.frame(Test= c("Lilliefors (KS)","Jarque–Bera","Shapiro–Wilk"),Statistic = c(lillie$statistic,jb$statistic, shapi$statistic),P_value = c(lillie$p.value,jb$p.value,shapi$p.value))
+
+#Afficher avec stargazer
+stargazer(tests_normalite,summary = FALSE,rownames= FALSE,type= "text",title = "Tests de normalité des résidus",digits= 3)
+
+```
+Ainsi, les 3 tests sont unanimes quant à la normalité des erreurs
+```{r}
+# Vérifions que les erreurs sont bruits blancs
+par(mfrow=c(1,2))
+plot(modele.bon$res,main="résidus")
+abline(0,0,col="red",lty=2)
+acf(modele.bon$res,main="ACF-residus",col="red")
+
+```
+
+```{r}
+# Stabilité du modèle
+res.stru=efp(modele.bon, data=donnees.ardl, type="OLS-CUSUM")
+plot(res.stru, main="CUSUM test sur la stabilité du modèle", lwd=1, col="blue")
+sctest(res.stru)
+```
+Nous constatons que le modèle est stable
+
+################### VERIFICATION De L'EXISTENCE D'UNE RELATION DE COINTEGRATION ##########################
+
+```{r}
+#Formulation du modèle à correction d'erreur non contraint ARDL-MCE
+Ardl.MCE=uecm(modele.bon)
+Ardl.MCE$full_formula
+summary(Ardl.MCE)
+```
+```{r}
+divise.ecran=matrix(1:4,ncol=2)
+layout(divise.ecran)
+plot(Ardl.MCE)
+```
+
+*Bilan global*
+Modèle linéaire adapté : pas de structure non linéaire manifeste.
+
+Homoscedasticité satisfaisante : les variances sont stables.
+
+Résidus ≃ normaux : petites écarts en queue, mais rien de critique.
+
+Absence d’influence excessive : pas d’observations aberrantes ou à très fort levier nécessitant d’être retirées ou examinées.
+
+```{r}
+donnees.ardl=cbind(log_Pib.hab,Tx.CD,Tx.Chom, Tx.Migran)
+# Déterminons les ordres optimaux pour le test de Pesaran avec le critère AIC
+oders=ardlBoundOrders(data = donnees.ardl, formula =Ardl.MCE$full_formula,ic="AIC", max.p = 3, max.q = 3)
+
+oders
+###Par le critère AIC, on a p =2 et q=2 
+```
+
+
+
+```{r}
+library(dLagM)
+#Test de Pesaran
+Modele.bound=ardlBound(data = donnees.ardl, formula =Ardl.MCE$full_formula,case=1, max.p=2, max.q=2)
+```
+Ainsi, le test de Pesaran est significatif au seuil de 5% et nous permet de conclure à l'existence d'une relation de cointégration entre les variables Pib.hab, Tx.CD, Tx.Chom et Tx.Migran
+
+```{r}
+mult_ardl <- multipliers(modele.bon)
+mult_ardl
+```
+
+
+```{r}
+mult_ardl=multipliers(modele.bon)
+
+# Création de la table formatée
+cat(paste(rep("=", 50), collapse = ""), "\n")
+cat("Dépendent Variable: log(Pib.Hab)\n")
+cat("Selected Model: ARDL(2,3,3,2)\n")
+cat("Included observations: 23\n")
+cat(paste(rep("=", 50), collapse = ""), "\n")
+
+# Largeurs des colonnes
+col_widths <- c(12, 14, 14, 10, 12)
+
+names(mult_ardl) <- c("term", "Estimate", "Std.Error", "t.value", "Pr(>|t|)")
+mult_ardl <- mult_ardl[, c("term", "Estimate", "Std.Error", "t.value", "Pr(>|t|)")]
+
+stargazer(mult_ardl,summary = FALSE,rownames= FALSE,type= "text",title = "Effets à long terme",digits= 3)
+```
+
+```{r}
+# Estimation de la relation de court terme 
+modele.recm=recm(modele.bon, case = 3)
+stargazer(lm(modele.recm), type="text",  title = " Relation de court terme (Modèle à Correction d'Erreur)",notes = "ECT(-1.38) représente le terme de correction d'erreur",notes.align = "l",model.numbers = FALSE,no.space = TRUE)
+```
+
+
+################################### PREDICTIONS ########################################## 
+```{r}
+par(mfrow=c(1,1))
+pred_ardl.ts=ts(as.numeric(fitted(modele.bon)), end=2022, frequency=1)
+reel.ts=window(log_Pib.hab, start=start(pred_ardl.ts))
+ts.plot(pred_ardl.ts, reel.ts, xlab="Années", ylab="log(PIB/hab)", col=c("red", "black"), lty=2)
+#legend("topleft", legend = c("prediction", "réelle"), col=c("red", "black"), lty = c(2,1), cex = 1, bg = "lightblue")
+legend("topleft",legend = c("prediction", "réelle"),col = c("red", "black"),lty = c(2, 1),cex = 1,bg = "lightblue")
+title(main="Prédiction du log(PIB par habitant) Gabonais selon le modèle ARDL\n(2002-2022)",font.main= 2,cex.main=1.2)
+```
+
+
+
